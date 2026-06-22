@@ -1,59 +1,189 @@
-import React, { useState } from 'react';
-import { Upload, FileText, Search, Filter, Eye, X, CheckCircle2, Clock, AlertCircle, MoreVertical, File } from 'lucide-react';
-
-const MOCK_DOCS = [
-  { id: 1, name: 'LOTO_Procedure_v4.pdf', type: 'PDF', size: '2.4 MB', date: 'Jun 20, 2026', asset: 'Pump P101', department: 'Safety', status: 'Indexed' },
-  { id: 2, name: 'Turbine_A_Maintenance_Q3.xlsx', type: 'XLS', size: '1.1 MB', date: 'Jun 18, 2026', asset: 'Turbine A', department: 'Maintenance', status: 'Indexed' },
-  { id: 3, name: 'Chem_Storage_SOP.docx', type: 'DOCX', size: '880 KB', date: 'Jun 15, 2026', asset: 'Chemical Store', department: 'EHS', status: 'Non-Compliant' },
-  { id: 4, name: 'Boiler_B201_Inspection.pdf', type: 'PDF', size: '3.7 MB', date: 'Jun 12, 2026', asset: 'Boiler B201', department: 'Operations', status: 'Processing' },
-  { id: 5, name: 'Conveyor_C1_Overhaul_Report.pdf', type: 'PDF', size: '5.2 MB', date: 'Jun 10, 2026', asset: 'Conveyor C1', department: 'Engineering', status: 'Indexed' },
-  { id: 6, name: 'Q2_Audit_Report_OSHA.pdf', type: 'PDF', size: '7.8 MB', date: 'May 28, 2026', asset: 'All Assets', department: 'Compliance', status: 'Indexed' },
-];
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Upload, FileText, Search, Filter, Eye, X, CheckCircle2, Clock, AlertCircle, MoreVertical, File, Trash2 } from 'lucide-react';
+import { documentsAPI } from '../api/services';
+import { showToast } from '../utils/toast';
 
 const StatusBadge = ({ status }) => {
   const styles = {
     Indexed: 'text-[#22C55E] bg-[#22C55E]/10',
     Processing: 'text-[#FBBF24] bg-[#FBBF24]/10',
     'Non-Compliant': 'text-[#EF4444] bg-[#EF4444]/10',
+    Failed: 'text-[#EF4444] bg-[#EF4444]/10',
   };
   const icons = {
     Indexed: <CheckCircle2 className="w-3 h-3" />,
     Processing: <Clock className="w-3 h-3" />,
     'Non-Compliant': <AlertCircle className="w-3 h-3" />,
+    Failed: <AlertCircle className="w-3 h-3" />,
   };
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-medium ${styles[status]}`}>
-      {icons[status]} {status}
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-medium ${styles[status] || styles.Indexed}`}>
+      {icons[status] || icons.Indexed} {status}
     </span>
   );
 };
 
 export default function Documents() {
+  const navigate = useNavigate();
   const [isDragging, setIsDragging] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedDoc, setSelectedDoc] = useState(null);
+  const [documents, setDocuments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [error, setError] = useState(null);
+  const fileInputRef = useRef(null);
 
-  const filtered = MOCK_DOCS.filter(d =>
-    d.name.toLowerCase().includes(search.toLowerCase()) ||
-    d.asset.toLowerCase().includes(search.toLowerCase()) ||
-    d.department.toLowerCase().includes(search.toLowerCase())
-  );
+  const fetchDocuments = async () => {
+    try {
+      setError(null);
+      const { data } = await documentsAPI.getAll({ search: search || undefined });
+      setDocuments(data.data);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to load documents');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(fetchDocuments, search ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const handleUpload = async (files) => {
+    if (!files?.length) return;
+    setUploading(true);
+    try {
+      for (const file of files) {
+        const formData = new FormData();
+        formData.append('file', file);
+        await documentsAPI.upload(formData);
+      }
+      await fetchDocuments();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Upload failed');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    handleUpload(e.dataTransfer.files);
+  };
+
+  const handleDelete = async (id, e) => {
+    e.stopPropagation();
+    if (!window.confirm('Delete this document?')) return;
+    try {
+      await documentsAPI.delete(id);
+      if (selectedDoc?.id === id) setSelectedDoc(null);
+      await fetchDocuments();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Delete failed');
+    }
+  };
+
+  const handleOpenInCopilot = () => {
+    if (!selectedDoc?.id) {
+      console.error('[Documents] Open in Copilot: no document selected');
+      showToast('No document selected', 'error');
+      return;
+    }
+
+    console.log('[Documents] Open in Copilot clicked:', {
+      documentId: selectedDoc.id,
+      documentName: selectedDoc.name,
+    });
+
+    navigate(`/dashboard/copilot?documentId=${selectedDoc.id}`, {
+      state: {
+        documentId: selectedDoc.id,
+        documentName: selectedDoc.name,
+        documentType: selectedDoc.type,
+      },
+    });
+  };
+
+  const getFilenameFromResponse = (response, fallbackName) => {
+    const disposition = response.headers['content-disposition'];
+    if (!disposition) return fallbackName;
+
+    const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+    if (utf8Match) return decodeURIComponent(utf8Match[1]);
+
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    return match?.[1] || fallbackName;
+  };
+
+  const handleDownload = async () => {
+    if (!selectedDoc?.id) {
+      console.error('[Documents] Download: no document selected');
+      showToast('No document selected', 'error');
+      return;
+    }
+
+    setDownloading(true);
+    console.log('[Documents] Download clicked:', {
+      documentId: selectedDoc.id,
+      documentName: selectedDoc.name,
+    });
+
+    try {
+      const response = await documentsAPI.download(selectedDoc.id);
+      const filename = getFilenameFromResponse(response, selectedDoc.name);
+
+      const blob = new Blob([response.data], {
+        type: response.headers['content-type'] || 'application/octet-stream',
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
+      console.log('[Documents] Download completed:', filename);
+      showToast(`Downloaded ${filename}`, 'success');
+    } catch (err) {
+      const message = err.parsedMessage || err.message || err.response?.data?.message || 'Download failed';
+      console.error('[Documents] Download failed:', {
+        documentId: selectedDoc.id,
+        message,
+        error: err,
+      });
+      setError(message);
+      showToast(message, 'error');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const filtered = documents;
 
   return (
     <div className="flex h-[calc(100vh-8rem)] -m-8">
-      
-      {/* Main Panel */}
+      <input ref={fileInputRef} type="file" multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.png,.jpg,.jpeg" className="hidden" onChange={(e) => handleUpload(e.target.files)} />
+
       <div className={`flex-1 flex flex-col transition-all ${selectedDoc ? 'w-[calc(100%-400px)]' : 'w-full'}`}>
-        
-        {/* Header */}
         <div className="px-8 py-6 border-b border-[#1E293B] bg-[#020617]">
           <div className="flex items-center justify-between mb-5">
             <div>
               <h1 className="text-[24px] font-semibold text-[#F8FAFC] tracking-tight">Document Intelligence</h1>
-              <p className="text-[#94A3B8] text-[14px] mt-1">{MOCK_DOCS.length} documents indexed · Last sync 4 minutes ago</p>
+              <p className="text-[#94A3B8] text-[14px] mt-1">{documents.length} documents indexed · Last sync 4 minutes ago</p>
             </div>
-            <button className="bg-[#3B82F6] hover:bg-blue-600 text-white px-4 py-2 rounded-lg text-[14px] font-medium transition-colors flex items-center gap-2">
-              <Upload className="w-4 h-4" /> Upload Documents
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className="bg-[#3B82F6] hover:bg-blue-600 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-[14px] font-medium transition-colors flex items-center gap-2"
+            >
+              <Upload className="w-4 h-4" /> {uploading ? 'Uploading...' : 'Upload Documents'}
             </button>
           </div>
           <div className="flex items-center gap-3">
@@ -71,22 +201,21 @@ export default function Documents() {
               <Filter className="w-4 h-4" /> Filter
             </button>
           </div>
+          {error && <p className="text-[#EF4444] text-[13px] mt-3">{error}</p>}
         </div>
 
-        {/* Upload Zone */}
         <div
           onDragEnter={() => setIsDragging(true)}
           onDragLeave={() => setIsDragging(false)}
-          onDrop={() => setIsDragging(false)}
+          onDrop={handleDrop}
           onDragOver={e => e.preventDefault()}
           className={`mx-8 mt-6 border-2 border-dashed rounded-xl p-6 text-center transition-colors ${isDragging ? 'border-[#3B82F6] bg-[#3B82F6]/5' : 'border-[#1E293B] hover:border-[#334155]'}`}
         >
           <Upload className={`w-6 h-6 mx-auto mb-2 ${isDragging ? 'text-[#3B82F6]' : 'text-[#64748B]'}`} />
-          <p className="text-[14px] font-medium text-[#F8FAFC]">Drop files here or <span className="text-[#3B82F6] cursor-pointer hover:underline">browse</span></p>
+          <p className="text-[14px] font-medium text-[#F8FAFC]">Drop files here or <span onClick={() => fileInputRef.current?.click()} className="text-[#3B82F6] cursor-pointer hover:underline">browse</span></p>
           <p className="text-[12px] text-[#64748B] mt-1">Supports PDF, DOCX, XLS — OCR enabled for scanned documents</p>
         </div>
 
-        {/* Table */}
         <div className="flex-1 overflow-auto px-8 py-6">
           <div className="bg-[#0F172A] border border-[#1E293B] rounded-xl overflow-hidden">
             <table className="w-full text-left">
@@ -101,34 +230,48 @@ export default function Documents() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1E293B]">
-                {filtered.map(doc => (
-                  <tr key={doc.id} className="hover:bg-[#1E293B]/40 transition-colors cursor-pointer group" onClick={() => setSelectedDoc(doc)}>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-[#1E293B] flex items-center justify-center shrink-0">
-                          <FileText className="w-4 h-4 text-[#64748B]" />
+                {loading ? (
+                  Array.from({ length: 6 }).map((_, i) => (
+                    <tr key={i} className="animate-pulse">
+                      <td className="px-5 py-4"><div className="h-4 bg-[#1E293B] rounded w-48" /></td>
+                      <td className="px-5 py-4"><div className="h-4 bg-[#1E293B] rounded w-24" /></td>
+                      <td className="px-5 py-4"><div className="h-4 bg-[#1E293B] rounded w-20" /></td>
+                      <td className="px-5 py-4"><div className="h-4 bg-[#1E293B] rounded w-24" /></td>
+                      <td className="px-5 py-4"><div className="h-6 bg-[#1E293B] rounded w-20" /></td>
+                      <td className="px-5 py-4" />
+                    </tr>
+                  ))
+                ) : (
+                  filtered.map(doc => (
+                    <tr key={doc.id} className="hover:bg-[#1E293B]/40 transition-colors cursor-pointer group" onClick={() => setSelectedDoc(doc)}>
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-lg bg-[#1E293B] flex items-center justify-center shrink-0">
+                            <FileText className="w-4 h-4 text-[#64748B]" />
+                          </div>
+                          <div>
+                            <p className="text-[14px] font-medium text-[#F8FAFC]">{doc.name}</p>
+                            <p className="text-[12px] text-[#64748B]">{doc.type} · {doc.size}</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-[14px] font-medium text-[#F8FAFC]">{doc.name}</p>
-                          <p className="text-[12px] text-[#64748B]">{doc.type} · {doc.size}</p>
+                      </td>
+                      <td className="px-5 py-4 text-[14px] text-[#94A3B8]">{doc.asset}</td>
+                      <td className="px-5 py-4 text-[14px] text-[#94A3B8]">{doc.department}</td>
+                      <td className="px-5 py-4 text-[14px] text-[#94A3B8]">{doc.date}</td>
+                      <td className="px-5 py-4"><StatusBadge status={doc.status} /></td>
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button className="p-1.5 rounded hover:bg-[#1E293B] text-[#64748B] hover:text-[#F8FAFC] transition-colors"><Eye className="w-4 h-4" /></button>
+                          <button onClick={(e) => handleDelete(doc.id, e)} className="p-1.5 rounded hover:bg-[#1E293B] text-[#64748B] hover:text-[#EF4444] transition-colors"><Trash2 className="w-4 h-4" /></button>
+                          <button className="p-1.5 rounded hover:bg-[#1E293B] text-[#64748B] hover:text-[#F8FAFC] transition-colors"><MoreVertical className="w-4 h-4" /></button>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4 text-[14px] text-[#94A3B8]">{doc.asset}</td>
-                    <td className="px-5 py-4 text-[14px] text-[#94A3B8]">{doc.department}</td>
-                    <td className="px-5 py-4 text-[14px] text-[#94A3B8]">{doc.date}</td>
-                    <td className="px-5 py-4"><StatusBadge status={doc.status} /></td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button className="p-1.5 rounded hover:bg-[#1E293B] text-[#64748B] hover:text-[#F8FAFC] transition-colors"><Eye className="w-4 h-4" /></button>
-                        <button className="p-1.5 rounded hover:bg-[#1E293B] text-[#64748B] hover:text-[#F8FAFC] transition-colors"><MoreVertical className="w-4 h-4" /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
-            {filtered.length === 0 && (
+            {!loading && filtered.length === 0 && (
               <div className="py-20 text-center">
                 <File className="w-8 h-8 mx-auto mb-3 text-[#334155]" />
                 <p className="text-[15px] font-medium text-[#94A3B8]">No documents found</p>
@@ -139,7 +282,6 @@ export default function Documents() {
         </div>
       </div>
 
-      {/* Preview Panel */}
       {selectedDoc && (
         <div className="w-[400px] border-l border-[#1E293B] bg-[#0F172A] flex flex-col">
           <div className="flex items-center justify-between px-6 py-4 border-b border-[#1E293B]">
@@ -172,18 +314,27 @@ export default function Documents() {
             <div className="bg-[#020617] border border-[#1E293B] rounded-xl p-5">
               <h4 className="text-[13px] font-semibold text-[#94A3B8] uppercase tracking-wider mb-3">AI Insights</h4>
               <div className="space-y-3 text-[13px] text-[#94A3B8] leading-relaxed">
-                <p>· Document references <strong className="text-[#F8FAFC]">OSHA 1910.147</strong> and covers Lockout/Tagout procedures for all pump variants.</p>
-                <p>· <strong className="text-[#22C55E]">No compliance gaps</strong> detected against current regulatory standards.</p>
-                <p>· Linked to <strong className="text-[#F8FAFC]">4 assets</strong> in the knowledge graph.</p>
+                {selectedDoc.aiInsights?.references?.length > 0 && (
+                  <p>· Document references <strong className="text-[#F8FAFC]">{selectedDoc.aiInsights.references.join(', ')}</strong>.</p>
+                )}
+                <p>· <strong className={selectedDoc.status === 'Non-Compliant' ? 'text-[#EF4444]' : 'text-[#22C55E]'}>{selectedDoc.aiInsights?.complianceNote || 'Analysis pending'}</strong></p>
+                <p>· Linked to <strong className="text-[#F8FAFC]">{selectedDoc.aiInsights?.linkedAssets || 1} assets</strong> in the knowledge graph.</p>
               </div>
             </div>
           </div>
           <div className="p-6 border-t border-[#1E293B] flex gap-3">
-            <button className="flex-1 bg-[#3B82F6] hover:bg-blue-600 text-white py-2.5 rounded-lg text-[14px] font-medium transition-colors">
+            <button
+              onClick={handleOpenInCopilot}
+              className="flex-1 bg-[#3B82F6] hover:bg-blue-600 text-white py-2.5 rounded-lg text-[14px] font-medium transition-colors"
+            >
               Open in Copilot
             </button>
-            <button className="px-4 py-2.5 bg-[#1E293B] hover:bg-[#334155] text-[#94A3B8] hover:text-[#F8FAFC] rounded-lg text-[14px] font-medium transition-colors">
-              Download
+            <button
+              onClick={handleDownload}
+              disabled={downloading}
+              className="px-4 py-2.5 bg-[#1E293B] hover:bg-[#334155] text-[#94A3B8] hover:text-[#F8FAFC] rounded-lg text-[14px] font-medium transition-colors disabled:opacity-50"
+            >
+              {downloading ? 'Downloading...' : 'Download'}
             </button>
           </div>
         </div>

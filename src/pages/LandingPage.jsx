@@ -33,8 +33,8 @@ export default function LandingPage() {
             <a href="#testimonials" className="hover:text-[#F8FAFC] transition-colors">Customers</a>
           </div>
           <div className="flex items-center gap-4">
-            <Link to="/dashboard" className="hidden md:block text-[15px] font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors">Log in</Link>
-            <Link to="/dashboard" className="bg-[#3B82F6] hover:bg-blue-600 text-white px-5 py-2 rounded-lg text-[15px] font-medium transition-colors flex items-center justify-center">
+            <Link to="/login" className="hidden md:block text-[15px] font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors">Log in</Link>
+            <Link to="/login" className="bg-[#3B82F6] hover:bg-blue-600 text-white px-5 py-2 rounded-lg text-[15px] font-medium transition-colors flex items-center justify-center">
               Request Demo
             </Link>
           </div>
@@ -52,10 +52,10 @@ export default function LandingPage() {
         </p>
         
         <div className="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
-          <Link to="/dashboard" className="w-full sm:w-auto flex items-center justify-center gap-2 bg-[#3B82F6] hover:bg-blue-600 text-white px-8 py-3 rounded-lg text-[15px] font-medium transition-colors">
+          <Link to="/login" className="w-full sm:w-auto flex items-center justify-center gap-2 bg-[#3B82F6] hover:bg-blue-600 text-white px-8 py-3 rounded-lg text-[15px] font-medium transition-colors">
             Request Demo <ArrowRight className="w-4 h-4" />
           </Link>
-          <Link to="/dashboard" className="w-full sm:w-auto flex items-center justify-center gap-2 bg-[#0F172A] hover:bg-[#1E293B] border border-[#1E293B] text-[#F8FAFC] px-8 py-3 rounded-lg text-[15px] font-medium transition-colors">
+          <Link to="/login" className="w-full sm:w-auto flex items-center justify-center gap-2 bg-[#0F172A] hover:bg-[#1E293B] border border-[#1E293B] text-[#F8FAFC] px-8 py-3 rounded-lg text-[15px] font-medium transition-colors">
             View Platform
           </Link>
         </div>

@@ -1,5 +1,7 @@
 import React from 'react';
-import { Outlet, Link, useLocation } from 'react-router-dom';
+import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { getInitials } from '../utils/formatters';
 import { 
   Brain, 
   LayoutDashboard, 
@@ -16,6 +18,8 @@ import {
 
 export default function DashboardLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
 
   const navItems = [
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -99,9 +103,13 @@ export default function DashboardLayout() {
               <Bell className="w-[18px] h-[18px]" />
               <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#EF4444] rounded-full border-2 border-[#020617]"></span>
             </button>
-            <div className="w-8 h-8 rounded-full bg-[#1E293B] border border-[#334155] flex items-center justify-center text-[13px] font-medium text-[#F8FAFC]">
-              SJ
-            </div>
+            <button
+              onClick={() => { logout(); navigate('/login'); }}
+              className="w-8 h-8 rounded-full bg-[#1E293B] border border-[#334155] flex items-center justify-center text-[13px] font-medium text-[#F8FAFC] hover:border-[#3B82F6] transition-colors"
+              title={user?.name || 'Account'}
+            >
+              {getInitials(user?.name)}
+            </button>
           </div>
         </header>
 
