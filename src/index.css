@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme {
+  --color-dark-bg: #020617;
+  --color-dark-surface: #0F172A;
+  --color-dark-surface-secondary: #1E293B;
+  --color-dark-text-primary: #F8FAFC;
+  --color-dark-text-secondary: #94A3B8;
+  --color-dark-border: #1E293B;
+  
+  --color-brand-primary: #3B82F6;
+  --color-brand-success: #22C55E;
+  --color-brand-warning: #FBBF24;
+  --color-brand-danger: #EF4444;
+  --color-brand-info: #0EA5E9;
+}
+
+body {
+  background-color: var(--color-dark-bg);
+  color: var(--color-dark-text-primary);
+  font-family: 'Inter', 'Geist', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.5;
+}
+
+h1 { font-size: 48px; font-weight: 600; line-height: 1.2; }
+h2 { font-size: 36px; font-weight: 600; line-height: 1.2; }
+h3 { font-size: 24px; font-weight: 600; line-height: 1.3; }
+p, div, span, td, th { font-size: 15px; }
+.text-sm { font-size: 13px !important; }
+
+/* Enterprise Panel (Replaces Glass Panel) */
+.ent-panel {
+  background-color: var(--color-dark-surface);
+  border: 1px solid var(--color-dark-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
