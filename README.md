@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 <div align="center">
 
 <img src="https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge" />
@@ -290,3 +291,6 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before
   <strong>Built for ET AI Hackathon 2026</strong><br/>
   <em>Transforming scattered industrial documents into a searchable, intelligent operational brain.</em>
 </div>
+=======
+# IndustrialBrain
+>>>>>>> cc012262f72d176dfb2305a9df3aa09752395216
