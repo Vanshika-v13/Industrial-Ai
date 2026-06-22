@@ -15,8 +15,7 @@ import logger from './utils/logger.js';
 const app = express();
 
 const allowedOrigins = [
-  "http://localhost:5173",
-  process.env.FRONTEND_URL
+  process.env.FRONTEND_URL || "http://localhost:5173"
 ];
 
 app.use(
