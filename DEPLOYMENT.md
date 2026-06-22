@@ -1,66 +1,70 @@
 # Deployment Guide
 
-This guide explains how to deploy the IndustrialBrain application to Vercel (Frontend) and Render (Backend).
+This guide outlines how to deploy the project to Render (Backend) and Vercel (Frontend).
 
 ## 1. Environment Variables
 
-### Backend Required Variables
-These variables must be set in your Render web service environment configuration:
-- `PORT` (e.g., 5000)
-- `MONGODB_URI` (Your MongoDB Atlas connection string)
-- `JWT_SECRET` (A strong random string for signing JWT tokens)
-- `SESSION_SECRET` (A strong random string for session data)
-- `REDIS_URL` (Redis server URL)
-- `OPENWEATHER_API_KEY` (OpenWeather API Key)
-- `HUGGINGFACE_API_KEY` (Hugging Face API Key)
-- `OPENAI_API_KEY` (OpenAI API Key)
-- `CLOUDINARY_CLOUD_NAME` (Cloudinary Cloud Name)
-- `CLOUDINARY_API_KEY` (Cloudinary API Key)
-- `CLOUDINARY_API_SECRET` (Cloudinary API Secret)
-- `FRONTEND_URL` (The deployed Vercel URL, e.g., https://your-frontend.vercel.app)
+### Render Environment Variables (Backend)
+Add the following variables to your Render Web Service:
+- `PORT` = `5000` (Render will assign this dynamically, but good to have)
+- `NODE_ENV` = `production`
+- `MONGO_URI` = (Your MongoDB connection string)
+- `JWT_SECRET` = (Your secure random string)
+- `JWT_EXPIRES_IN` = `7d`
+- `FRONTEND_URL` = (Your deployed Vercel URL, e.g., `https://your-app.vercel.app`)
+- `GEMINI_API_KEY` = (Your Gemini API Key)
+- `HUGGINGFACE_API_KEY` = (Your HuggingFace API Key)
+- `UPLOAD_DIR` = `uploads`
 
-### Frontend Required Variables
-These variables must be set in your Vercel project environment settings:
-- `VITE_API_URL` (The deployed Render backend URL, e.g., https://your-backend.onrender.com/api)
-- `VITE_SOCKET_URL` (The deployed Render backend URL, e.g., https://your-backend.onrender.com)
-- `VITE_GOOGLE_CLIENT_ID` (Google OAuth Client ID)
+**Optional Variables:**
+- `REDIS_URL` = (Omit for prototype)
+- `CHROMA_URL` = (Omit for prototype)
 
-## 2. Deploying Backend on Render
-1. Create a new **Web Service** on Render and connect your GitHub repository.
-2. Select the `backend` directory as the **Root Directory** (or if your repo is a monorepo, configure the build settings appropriately).
-   - **Build Command**: `npm install`
-   - **Start Command**: `npm start`
-3. In the **Environment** section, add all the backend environment variables listed above.
-4. Click **Deploy**.
+### Vercel Environment Variables (Frontend)
+Add the following variable to your Vercel Project:
+- `VITE_API_URL` = (Your deployed Render backend URL, e.g., `https://your-backend.onrender.com`)
 
-## 3. Deploying Frontend on Vercel
-1. Create a new Project on Vercel and import your GitHub repository.
-2. Ensure the Framework Preset is set to **Vite**.
-3. In the **Environment Variables** section, add the frontend variables listed above.
-4. Keep the default build and output settings (Build Command: `npm run build`, Output Directory: `dist`).
-5. Click **Deploy**.
+---
 
-## 4. Running Locally
-To run the project locally, you will need to clone the repository and set up the environment variables in both the frontend and backend directories.
+## 2. Deploying without Redis and Chroma (Prototype)
+For the prototype, Redis and Chroma are completely optional. 
+- You do **not** need to provide `REDIS_URL` or `CHROMA_URL` in your Render environment variables.
+- The backend will gracefully fall back to MongoDB for vector search and safely skip Redis operations, logging "Redis disabled" and "Chroma disabled" on startup.
 
-### Backend
-1. Navigate to the `backend` directory: `cd backend`
-2. Copy the example env file: `cp .env.example .env`
-3. Fill in the `.env` file with your local or development keys.
-4. Install dependencies: `npm install`
-5. Start the server: `npm run dev`
+---
 
-### Frontend
-1. Navigate to the root directory (frontend): `cd .`
-2. Copy the example env file: `cp .env.example .env`
-3. Fill in the `.env` file with your local keys.
-4. Install dependencies: `npm install`
-5. Start the development server: `npm run dev`
+## 3. Deployment Steps
 
-## 5. Security Note: Rotating Secrets
-If you have previously committed any secrets (like API keys or database URLs) to your Git repository:
-1. **Regenerate the keys immediately** in the respective provider dashboards (MongoDB, Cloudinary, OpenAI, etc.).
-2. The old keys should be considered compromised even if you delete them from the code, as they remain in the Git history.
-3. Once regenerated, place the new keys exclusively in your `.env` files or your hosting provider's environment settings.
+### Backend (Render)
+1. Create a new **Web Service** on Render and connect your repository.
+2. Set the **Root Directory** to `backend`.
+3. Set the **Build Command** to `npm install`.
+4. Set the **Start Command** to `npm start`.
+5. Add the environment variables listed above.
+6. Deploy the service and copy the provided Render URL (e.g., `https://your-backend.onrender.com`).
 
-No secrets were detected in the recent git history during our sweep, but this remains a best practice.
+### Frontend (Vercel)
+1. Create a new **Project** on Vercel and connect your repository.
+2. The framework preset should be automatically detected as **Vite**.
+3. Set the **Root Directory** to the root of the project (if not default).
+4. Add the `VITE_API_URL` environment variable using your Render URL.
+5. Deploy the project and copy the provided Vercel URL.
+6. **Important**: Go back to Render and update the `FRONTEND_URL` environment variable with your Vercel URL, then manually redeploy the backend to update CORS.
+
+---
+
+## 4. Troubleshooting CORS and Cookies
+
+If the frontend cannot communicate with the backend after deployment:
+
+1. **CORS Errors**: 
+   - Ensure the `FRONTEND_URL` environment variable in Render exactly matches your Vercel URL, without a trailing slash (e.g., `https://my-app.vercel.app`).
+   - Check the network tab in your browser's developer tools for blocked requests. The backend is configured to log blocked CORS origins.
+
+2. **Authentication / Cookie Issues**:
+   - The backend uses cookie and token-based authentication. Ensure the frontend requests are made with `withCredentials: true` (which is already configured in `src/api/axios.js`).
+   - In production (`NODE_ENV=production`), cookies are set with `secure: true` and `sameSite: "none"`. This requires both the frontend and backend to be served over HTTPS, which Vercel and Render handle automatically.
+   - If testing locally against a deployed backend, browsers may block third-party cookies if the local site is HTTP and the backend is HTTPS.
+
+3. **Backend Health Check**:
+   - Visit `https://your-backend.onrender.com/health` in your browser. It should return `{"success":true,"message":"Backend running"}`.

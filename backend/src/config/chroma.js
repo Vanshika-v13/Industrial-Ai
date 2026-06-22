@@ -17,13 +17,18 @@ const logVectorBackend = (message) => {
 };
 
 export const initChroma = async () => {
+  if (!process.env.CHROMA_URL) {
+    logger.info("Chroma disabled");
+    return;
+  }
+
   if (!isChromaEnabled()) {
     logVectorBackend('Vector search: MongoDB (ChromaDB disabled — set USE_CHROMA=true to enable)');
     return;
   }
 
   try {
-    client = new ChromaClient({ path: process.env.CHROMA_URL || 'http://localhost:8000' });
+    client = new ChromaClient({ path: process.env.CHROMA_URL });
     await client.heartbeat();
     collection = await client.getOrCreateCollection({
       name: COLLECTION_NAME,
